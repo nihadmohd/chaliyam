@@ -1,7 +1,0 @@
-User-agent: *
-Allow: /
-
-# Prevent AI bots from crawling useless internal endpoints if any (example)
-# Disallow: /api/
-
-Sitemap: https://chaliyam.vercel.app/sitemap.xml

@@ -1,0 +1,576 @@
+// Chaliyam Hyper-Local Full-Stack Platform — PostgreSQL Prisma Schema
+// Multi-tenant shared-schema architecture with `tenantId` isolation and idempotent offline-first POS sync.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  gstin     String?
+  phone     String?
+  address   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  listings  DirectoryListing[]
+  products  PosProduct[]
+  batches   PosBatch[]
+  suppliers PosSupplier[]
+  purchases PosPurchase[]
+  customers PosCustomer[]
+  offers    PosOffer[]
+  sales     PosSale[]
+  ledgers   PosLedgerEntry[]
+}
+
+model SubscriptionPlan {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  name           String
+  description    String
+  priceInr       Int      @default(0)
+  billingCycle   String   @default("monthly") // monthly | yearly | free | one_time
+  features       Json     @default("[]")
+  isActive       Boolean  @default(true)
+  isDefaultTrial Boolean  @default(false)
+  trialDays      Int      @default(7)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  users User[]
+}
+
+model User {
+  id                     String            @id @default(cuid())
+  email                  String            @unique
+  passwordHash           String
+  fullName               String
+  phone                  String?
+  ward                   String?
+  bio                    String?
+  avatarUrl              String?
+  role                   String            @default("STANDARD_USER") // SUPER_ADMIN | ADMIN | MANAGER | CASHIER | VERIFIED_USER | STANDARD_USER
+  status                 String            @default("pending_review") // pending_review | approved | rejected | suspended
+  businessRequestStatus  String            @default("none") // none | pending | approved | rejected
+  businessRequestNote    String?
+  isProminent            Boolean           @default(false)
+  prominentTitle         String?
+  prominentCategory      String? // ward_member | police | leader | educator | healthcare
+  tenantId               String?
+  tenant                 Tenant?           @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  subscriptionPlanId     String?
+  subscriptionPlan       SubscriptionPlan? @relation(fields: [subscriptionPlanId], references: [id], onDelete: SetNull)
+  trialEndsAt            DateTime?
+  autoDeleteAt           DateTime?
+  approvedAt             DateTime?
+  approvedById           String?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  directoryListings DirectoryListing[]
+  marketplaceItems  MarketplaceItem[]
+  jobListings       JobListing[]
+  rentalListings    RentalListing[]
+  freelanceServices FreelanceService[]
+
+  @@index([role, status])
+  @@index([tenantId])
+  @@index([isProminent])
+}
+
+model GlobalSetting {
+  id                       String   @id @default("singleton")
+  platformName             String   @default("Chaliyam")
+  platformTagline          String   @default("Hyper-Local Digital Ecosystem")
+  freePlatformOverride     Boolean  @default(false)
+  announcementEnabled      Boolean  @default(true)
+  announcementText         String   @default("Welcome to Chaliyam Digital Hub — 7-day free trial active for all new businesses & offline-first POS accounts.")
+  announcementTone         String   @default("info") // info | success | warning
+  photoFallbackEmail       String   @default("intobusyness@gmail.com")
+  autoDeleteUnapprovedDays Int      @default(14)
+  defaultTrialDays         Int      @default(7)
+  platformFeePercent       Float    @default(0)
+  seoTitle                 String   @default("Chaliyam — Hyper-Local Directory, Offline POS, Marketplace, Jobs & Tourism")
+  seoDescription           String   @default("Discover shops, medical stores, schools, KSRTC & Jankar boat timings, rentals, jobs, marketplace listings, and communities in Chaliyam, Kozhikode, Kerala.")
+  napAddress               String   @default("Chaliyam Harbour Road, Kozhikode, Kerala 673301, India")
+  napPhone                 String   @default("+91 495 247 0100")
+  napEmail                 String   @default("intobusyness@gmail.com")
+  adInquiryEmail           String   @default("intobusyness@gmail.com")
+  adRateCardText           String   @default("Sponsored Shop Banner & Featured Placement — Email Admin for rates & slots")
+  showEmptyAdSlots         Boolean  @default(true)
+  updatedAt                DateTime @updatedAt
+}
+
+model DirectoryListing {
+  id               String    @id @default(cuid())
+  slug             String    @unique
+  tenantId         String?
+  tenant           Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  ownerId          String?
+  owner            User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  name             String
+  category         String
+  subCategory      String?
+  description      String
+  address          String
+  landmark         String?
+  googleMapsUrl    String
+  lat              Float?
+  lng              Float?
+  phone            String?
+  whatsapp         String?
+  email            String?
+  website          String?
+  mainImage        String?
+  galleryImages    Json      @default("[]")
+  operatingHours   Json      @default("{}")
+  services         Json      @default("[]")
+  products         Json      @default("[]")
+  isFeatured       Boolean   @default(false)
+  isVerified       Boolean   @default(false)
+  status           String    @default("pending_review") // pending_review | approved | rejected
+  rejectionReason  String?
+  photoFallbackRef String?
+  autoDeleteAt     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([category, status])
+  @@index([tenantId])
+  @@index([isFeatured])
+}
+
+model MarketplaceItem {
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  sellerId        String?
+  seller          User?     @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+  sellerName      String
+  title           String
+  description     String
+  category        String
+  priceInr        Int
+  isNegotiable    Boolean   @default(true)
+  condition       String    @default("used") // new | like_new | used | refurbished
+  location        String
+  contactPhone    String
+  contactWhatsapp String?
+  images          Json      @default("[]")
+  status          String    @default("pending_review") // pending_review | approved | rejected
+  autoDeleteAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([category, status])
+}
+
+model JobListing {
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  posterId        String?
+  poster          User?     @relation(fields: [posterId], references: [id], onDelete: SetNull)
+  companyName     String
+  title           String
+  description     String
+  workMode        String // full_time | part_time | online | offline | wfh
+  location        String
+  salaryText      String
+  requirements    String?
+  contactEmail    String?
+  contactPhone    String
+  status          String    @default("pending_review") // pending_review | approved | rejected
+  autoDeleteAt    DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([workMode, status])
+}
+
+model RentalListing {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  ownerId         String?
+  owner           User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerName       String
+  title           String
+  category        String // car | bike | scooter | van | ev | driver_male | driver_female
+  bookingMode     String // vehicle_only | driver_only | both
+  description     String
+  dailyRateText   String
+  transmission    String?
+  fuelType        String?
+  seats           Int?
+  location        String
+  contactPhone    String
+  contactWhatsapp String?
+  images          Json     @default("[]")
+  isAvailable     Boolean  @default(true)
+  status          String   @default("pending_review") // pending_review | approved | rejected
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([category, status])
+}
+
+model TransportSchedule {
+  id            String   @id @default(cuid())
+  routeName     String
+  serviceType   String // private_bus | govt_bus | ksrtc | jankar_boat | jetty | taxi | auto_stand
+  origin        String
+  destination   String
+  viaStops      String?
+  departures    Json     @default("[]")
+  frequencyNote String?
+  contactInfo   String?
+  proposedById  String?
+  status        String   @default("pending_review") // pending_review | approved | rejected
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([serviceType, status])
+}
+
+model TourismSpot {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  name          String
+  spotType      String // trip_spot | food_spot | stay
+  summary       String
+  description   String
+  highlights    Json     @default("[]")
+  bestTime      String?
+  mapsUrl       String
+  address       String
+  imageUrl      String?
+  galleryImages Json     @default("[]")
+  submittedById String?
+  status        String   @default("pending_review") // pending_review | approved | rejected
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([spotType, status])
+}
+
+model Community {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  name             String
+  category         String // club | political_party | kudumbashree | team | trust | education | religious
+  description      String
+  wardOrArea       String
+  meetingSchedule  String?
+  contactPhone     String?
+  members          Json     @default("[]")
+  events           Json     @default("[]")
+  imageUrl         String?
+  galleryImages    Json     @default("[]")
+  photoFallbackRef String?
+  status           String   @default("pending_review") // pending_review | approved | rejected
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([category, status])
+}
+
+model FreelanceService {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  category     String
+  description  String
+  rateText     String
+  contactPhone String
+  imageUrl     String?
+  status       String   @default("pending_review") // pending_review | approved | rejected
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([status])
+}
+
+model PhotoSubmissionRequest {
+  id          String   @id @default(cuid())
+  refCode     String   @unique
+  entityType  String
+  entityId    String
+  entityName  String
+  subjectLine String
+  targetEmail String   @default("intobusyness@gmail.com")
+  status      String   @default("awaiting_email") // awaiting_email | attached | closed
+  createdById String?
+  createdAt   DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  targetType String
+  targetId   String?
+  details    Json     @default("{}")
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
+
+// ============================================================
+// MULTI-TENANT OFFLINE-FIRST POS & BILLING MODELS
+// ============================================================
+
+model PosProduct {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sku           String
+  barcode       String
+  name          String
+  category      String
+  hsnCode       String   @default("2106")
+  unit          String   @default("pcs") // pcs | kg | g | l | ml | box
+  isLooseItem   Boolean  @default(false)
+  gstRate       Float    @default(5) // 0 | 5 | 12 | 18 | 28
+  mrp           Float
+  sellingPrice  Float
+  purchasePrice Float
+  reorderLevel  Float    @default(10)
+  stockQty      Float    @default(0)
+  trackBatches  Boolean  @default(true)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  batches PosBatch[]
+
+  @@unique([tenantId, sku])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, category])
+}
+
+model PosBatch {
+  id           String     @id @default(cuid())
+  tenantId     String
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  productId    String
+  product      PosProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  batchNumber  String
+  expiryDate   DateTime?
+  qty          Float      @default(0)
+  purchaseRate Float
+  sellingRate  Float
+  createdAt    DateTime   @default(now())
+
+  @@index([tenantId, expiryDate])
+}
+
+model PosSupplier {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name       String
+  gstin      String?
+  phone      String
+  email      String?
+  address    String?
+  balanceDue Float    @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  purchases PosPurchase[]
+  ledgers   PosLedgerEntry[]
+
+  @@index([tenantId])
+}
+
+model PosPurchase {
+  id            String      @id @default(cuid())
+  tenantId      String
+  tenant        Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplierId    String
+  supplier      PosSupplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  invoiceNumber String
+  invoiceDate   DateTime
+  taxableAmount Float
+  cgstAmount    Float
+  sgstAmount    Float
+  igstAmount    Float       @default(0)
+  totalAmount   Float
+  paidAmount    Float       @default(0)
+  items         Json        @default("[]")
+  status        String      @default("unpaid") // paid | partial | unpaid
+  createdAt     DateTime    @default(now())
+
+  @@index([tenantId, invoiceDate])
+}
+
+model PosLedgerEntry {
+  id         String      @id @default(cuid())
+  tenantId   String
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplierId String
+  supplier   PosSupplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  type       String // purchase | payment | adjustment
+  amount     Float
+  reference  String?
+  note       String?
+  createdAt  DateTime    @default(now())
+
+  @@index([tenantId, supplierId])
+}
+
+model PosCustomer {
+  id            String    @id @default(cuid())
+  tenantId      String
+  tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  phone         String
+  name          String
+  email         String?
+  loyaltyPoints Int       @default(0)
+  totalSpent    Float     @default(0)
+  visitCount    Int       @default(0)
+  lastVisitAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([tenantId, phone])
+}
+
+model PosOffer {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name            String
+  type            String // bogo | combo | festival_percent | flat_min_cart
+  value           Float
+  minCartValue    Float     @default(0)
+  targetCategory  String?
+  targetProductId String?
+  startsAt        DateTime?
+  endsAt          DateTime?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+
+  @@index([tenantId, isActive])
+}
+
+model PosSale {
+  id                String   @id @default(cuid())
+  tenantId          String
+  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  clientSaleId      String
+  invoiceNumber     String
+  counterId         String   @default("COUNTER-1")
+  cashierId         String?
+  customerPhone     String?
+  customerName      String?
+  items             Json     @default("[]")
+  subtotal          Float
+  discountTotal     Float    @default(0)
+  taxableTotal      Float
+  cgstTotal         Float
+  sgstTotal         Float
+  roundOff          Float    @default(0)
+  grandTotal        Float
+  payments          Json     @default("[]") // [{method: "cash"|"upi"|"card"|"loyalty", amount, reference}]
+  loyaltyEarned     Int      @default(0)
+  loyaltyRedeemed   Int      @default(0)
+  status            String   @default("completed") // completed | held | refunded
+  syncedFromOffline Boolean  @default(false)
+  createdAt         DateTime @default(now())
+
+  @@unique([clientSaleId, tenantId])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, counterId])
+}
+
+model CategoryConfig {
+  id              String   @id @default(cuid())
+  scope           String
+  key             String
+  label           String
+  iconName        String?
+  iconImageUrl    String?
+  defaultImageUrl String?
+  sortOrder       Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  @@unique([scope, key])
+  @@index([scope, sortOrder])
+}
+
+model SiteMediaSlot {
+  id          String   @id @default(cuid())
+  slotKey     String   @unique
+  label       String
+  pageName    String
+  description String
+  imageUrl    String?
+  iconName    String?
+  altText     String?
+  updatedAt   DateTime @updatedAt
+}
+
+model MediaAsset {
+  id            String   @id @default(cuid())
+  filename      String
+  originalName  String
+  url           String
+  mimeType      String
+  sizeBytes     Int      @default(0)
+  source        String   @default("upload")
+  contentBase64 String?  @db.Text
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  @@index([filename])
+}
+
+model ShopAd {
+  id          String   @id @default(cuid())
+  listingId   String
+  listingSlug String
+  listingName String
+  headline    String
+  description String
+  imageUrl    String?
+  ctaLabel    String   @default("View Offer")
+  ctaUrl      String?
+  placement   String   @default("shop_and_directory")
+  amountInr   Int      @default(0)
+  startsAt    String?
+  endsAt      String?
+  isActive    Boolean  @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([listingId, isActive])
+}
+
+model AdInquiry {
+  id           String   @id @default(cuid())
+  refCode      String   @unique
+  listingId    String?
+  listingName  String
+  contactName  String?
+  contactEmail String?
+  subjectLine  String
+  targetEmail  String
+  messageNote  String?
+  status       String   @default("awaiting_email")
+  createdById  String?
+  createdAt    DateTime @default(now())
+}
