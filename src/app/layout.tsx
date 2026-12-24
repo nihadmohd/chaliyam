@@ -82,6 +82,9 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
   },
+  verification: {
+    google: "B2KZie4JZvyTNbSQoQCTbI0_NWloo5Lm2u6vY72XwTs",
+  },
   icons: {
     icon: "/icon.svg",
     apple: "/images/chaliyam-logo.svg",
