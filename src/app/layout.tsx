@@ -84,6 +84,9 @@ export const metadata: Metadata = {
   },
   verification: {
     google: "B2KZie4JZvyTNbSQoQCTbI0_NWloo5Lm2u6vY72XwTs",
+    other: {
+      "msvalidate.01": "336B5ED30780159A713E319A03D13D31",
+    },
   },
   icons: {
     icon: "/icon.svg",
