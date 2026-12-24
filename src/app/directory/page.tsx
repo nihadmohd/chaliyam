@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { getApprovedDirectoryListings } from "@/lib/db/public-queries";
 import { getGlobalSettings } from "@/lib/db/helpers";
@@ -23,12 +23,14 @@ export default async function DirectoryPage() {
   ]);
 
   return (
-    <DirectoryClient
-      initialItems={items}
-      categoryMap={categoryMap}
-      featuredAds={featuredAds}
-      adInquiryEmail={settings.adInquiryEmail}
-      adRateCardText={settings.adRateCardText}
-    />
+    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 text-sm text-[#4E626A]">Loading directory...</div>}>
+      <DirectoryClient
+        initialItems={items}
+        categoryMap={categoryMap}
+        featuredAds={featuredAds}
+        adInquiryEmail={settings.adInquiryEmail}
+        adRateCardText={settings.adRateCardText}
+      />
+    </Suspense>
   );
 }

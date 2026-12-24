@@ -1,8 +1,20 @@
-export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://chaliyam.vercel.app";
+function resolveSiteUrl(raw?: string): string {
+  const cleaned = (raw || "").trim().replace(/^["']|["']$/g, "").replace(/\/+$/, "");
+  if (!cleaned) return "https://chaliyam.vercel.app";
+  const withProto = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+  try {
+    return new URL(withProto).toString().replace(/\/$/, "");
+  } catch {
+    return "https://chaliyam.vercel.app";
+  }
+}
+
+export const SITE_URL = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
 
 export const PHOTO_FALLBACK_EMAIL =
-  process.env.NEXT_PUBLIC_PHOTO_FALLBACK_EMAIL || "intobusyness@gmail.com";
+  (process.env.NEXT_PUBLIC_PHOTO_FALLBACK_EMAIL || "intobusyness@gmail.com")
+    .trim()
+    .replace(/^["']|["']$/g, "") || "intobusyness@gmail.com";
 
 // Exact 25 strictly whitelisted email domains mandated for Chaliyam registration
 export const ALLOWED_EMAIL_DOMAINS = [

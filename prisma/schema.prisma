@@ -2,7 +2,8 @@
 // Multi-tenant shared-schema architecture with `tenantId` isolation and idempotent offline-first POS sync.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

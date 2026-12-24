@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   serverExternalPackages: ["@prisma/client", "prisma"],
+  outputFileTracingExcludes: {
+    "/**": ["./data/**"],
+  },
   images: {
     unoptimized: true,
   },

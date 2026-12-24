@@ -7,8 +7,8 @@ import { UserRole, ADMIN_ROLES, POS_STAFF_ROLES, VERIFIED_ROLES } from "./consta
 const SESSION_COOKIE = "chaliyam_session";
 
 function getJwtSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET || "chaliyam-local-dev-secret-change-me-in-production-2026!";
+  const raw = (process.env.JWT_SECRET || "").trim().replace(/^["']|["']$/g, "");
+  const secret = raw || "chaliyam-local-dev-secret-change-me-in-production-2026!";
   return new TextEncoder().encode(secret);
 }
 
